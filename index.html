@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SDGs 不塑永續-淨灘</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Microsoft JhengHei', Arial, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(to bottom, #87CEEB 40%, #F4A460 40%);
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 100;
+        }
+        
+        .game-title {
+            font-size: 28px;
+            font-weight: bold;
+            color: #2c3e50;
+            text-shadow: 2px 2px 4px rgba(255, 255, 255, 0.7);
+        }
+        
+        .score-container {
+            background-color: rgba(255, 255, 255, 0.8);
+            padding: 10px 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+        
+        .score {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        
+        .progress {
+            font-size: 16px;
+            color: #7f8c8d;
+            margin-top: 5px;
+        }
+        
+        .game-area {
+            position: absolute;
+            top: 80px;
+            left: 0;
+            width: 100%;
+            height: calc(100% - 80px);
+        }
+        
+        .trash {
+            position: absolute;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .trash:hover {
+            transform: scale(1.1);
+        }
+        
+        .trash.bottle {
+            color: #3498db;
+        }
+        
+        .trash.paper {
+            color: #f1c40f;
+        }
+        
+        .trash.plastic-bag {
+            color: #e74c3c;
+        }
+        
+        .trash.foam {
+            color: #95a5a6;
+        }
+        
+        .trash.cup {
+            color: #9b59b6;
+        }
+        
+        .trash.other {
+            color: #34495e;
+        }
+        
+        .message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 30px 50px;
+            border-radius: 15px;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            display: none;
+            z-index: 200;
+        }
+        
+        .message h2 {
+            color: #27ae60;
+            font-size: 36px;
+            margin-bottom: 20px;
+        }
+        
+        .message p {
+            font-size: 20px;
+            margin-bottom: 25px;
+            color: #2c3e50;
+        }
+        
+        .message button {
+            background-color: #27ae60;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        .message button:hover {
+            background-color: #219955;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="game-title">SDGs 不塑永續-淨灘</div>
+        <div class="score-container">
+            <div class="score">分數: <span id="score">0</span></div>
+            <div class="progress">進度: <span id="progress">0</span>/50</div>
+        </div>
+    </header>
+    
+    <div class="game-area" id="gameArea">
+        <!-- 垃圾將由JavaScript動態生成 -->
+    </div>
+    
+    <div class="message" id="successMessage">
+        <h2>任務成功！</h2>
+        <p>恭喜你成功清理了海灘上的所有垃圾！</p>
+        <p>總得分: <span id="finalScore">0</span></p>
+        <button id="nextLevel">前往下一關</button>
+    </div>
+
+    <script>
+        // 垃圾類型與積分
+        const trashTypes = [
+            { name: 'bottle', icon: '🧴', points: 5, size: 40 },
+            { name: 'paper', icon: '📄', points: 3, size: 35 },
+            { name: 'plastic-bag', icon: '🛍️', points: 2, size: 30 },
+            { name: 'foam', icon: '🧊', points: 4, size: 35 },
+            { name: 'cup', icon: '🥤', points: 3, size: 30 },
+            { name: 'other', icon: '🗑️', points: 1, size: 25 }
+        ];
+        
+        // 遊戲狀態
+        let score = 0;
+        let collectedCount = 0;
+        const totalTrash = 50;
+        
+        // DOM 元素
+        const gameArea = document.getElementById('gameArea');
+        const scoreElement = document.getElementById('score');
+        const progressElement = document.getElementById('progress');
+        const successMessage = document.getElementById('successMessage');
+        const finalScoreElement = document.getElementById('finalScore');
+        const nextLevelButton = document.getElementById('nextLevel');
+        
+        // 初始化遊戲
+        function initGame() {
+            // 重置遊戲狀態
+            score = 0;
+            collectedCount = 0;
+            scoreElement.textContent = score;
+            progressElement.textContent = collectedCount;
+            successMessage.style.display = 'none';
+            
+            // 清空遊戲區域
+            gameArea.innerHTML = '';
+            
+            // 生成垃圾
+            for (let i = 0; i < totalTrash; i++) {
+                createTrash();
+            }
+        }
+        
+        // 創建垃圾元素
+        function createTrash() {
+            const trashType = trashTypes[Math.floor(Math.random() * trashTypes.length)];
+            const trash = document.createElement('div');
+            trash.className = `trash ${trashType.name}`;
+            trash.innerHTML = trashType.icon;
+            trash.style.fontSize = `${trashType.size}px`;
+            
+            // 隨機位置 (網頁下半部)
+            const maxX = window.innerWidth - trashType.size;
+            const maxY = window.innerHeight - trashType.size;
+            const minY = window.innerHeight * 0.4; // 從40%高度開始
+            
+            const x = Math.floor(Math.random() * maxX);
+            const y = Math.floor(Math.random() * (maxY - minY)) + minY;
+            
+            trash.style.left = `${x}px`;
+            trash.style.top = `${y}px`;
+            
+            // 隨機旋轉
+            const rotation = Math.floor(Math.random() * 360);
+            trash.style.transform = `rotate(${rotation}deg)`;
+            
+            // 點擊事件
+            trash.addEventListener('click', function() {
+                collectTrash(trash, trashType.points);
+            });
+            
+            gameArea.appendChild(trash);
+        }
+        
+        // 收集垃圾
+        function collectTrash(trashElement, points) {
+            // 添加收集動畫
+            trashElement.style.transition = 'all 0.5s';
+            trashElement.style.transform += ' scale(0)';
+            trashElement.style.opacity = '0';
+            
+            // 更新分數和進度
+            score += points;
+            collectedCount++;
+            scoreElement.textContent = score;
+            progressElement.textContent = collectedCount;
+            
+            // 移除垃圾元素
+            setTimeout(() => {
+                trashElement.remove();
+            }, 500);
+            
+            // 檢查是否完成遊戲
+            if (collectedCount >= totalTrash) {
+                setTimeout(showSuccessMessage, 600);
+            }
+        }
+        
+        // 顯示成功訊息
+        function showSuccessMessage() {
+            finalScoreElement.textContent = score;
+            successMessage.style.display = 'block';
+        }
+        
+        // 下一關按鈕事件
+        nextLevelButton.addEventListener('click', initGame);
+        
+        // 初始化遊戲
+        window.addEventListener('load', initGame);
+        
+        // 視窗大小改變時重新初始化遊戲
+        window.addEventListener('resize', initGame);
+    </script>
+</body>
+</html>
